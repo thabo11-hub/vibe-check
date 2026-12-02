@@ -1,0 +1,3 @@
+# Accounts never to unfollow, one per line (GitHub or Instagram usernames).
+# e.g. people you follow for their work who will never follow back.
+# torvalds

@@ -1,0 +1,5 @@
+# your follower data never goes in the repo
+instagram_nonfollowers.html
+*.zip
+instagram-*/
+__pycache__/
