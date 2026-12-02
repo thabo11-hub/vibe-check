@@ -25,16 +25,21 @@ button{font:inherit;cursor:pointer}
 .btn{border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:10px 16px;min-height:48px;font-weight:700}
 .go{background:var(--ink);color:var(--bg);border-color:var(--ink);margin-top:12px;width:100%;font-size:18px}
 .danger{background:var(--bad);border-color:var(--bad);color:var(--on-bad)}
+.go-blue{background:var(--link);border-color:var(--link);color:var(--bg)}
 button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:3px solid var(--link);outline-offset:2px}
 a{color:var(--link)}
 .hint{color:var(--muted);font-size:15px;max-width:68ch}
 .msg{min-height:1.5em;font-weight:700;margin:16px 0 0}.msg.err{color:var(--bad)}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}
+@media(max-width:560px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .stats div{background:var(--panel);border-radius:16px;padding:14px 16px}
 .stats b{display:block;font-size:clamp(28px,7vw,42px);line-height:1.1;font-variant-numeric:tabular-nums}
-.stats div:last-child b{color:var(--bad)}
+.stats div:nth-child(3) b{color:var(--bad)}.stats div:nth-child(4) b{color:var(--link)}
 .stats span{color:var(--muted);font-size:14px}
+.seg{display:flex;background:var(--panel);border-radius:14px;padding:4px;gap:4px;margin:0 0 6px}
+.seg button{flex:1;border:0;border-radius:10px;min-height:44px;padding:8px 10px;font-weight:700;background:transparent;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px #0002}
 .tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--bg);padding:10px 0;border-bottom:2px solid var(--line);z-index:1}
 .tools label{display:flex;gap:10px;align-items:center;margin:0}
 .confirm{background:var(--panel);border-radius:16px;padding:4px 16px 16px;margin:12px 0}

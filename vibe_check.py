@@ -3,10 +3,13 @@
 
   python3 vibe_check.py github              list them (safe, changes nothing)
   python3 vibe_check.py github --apply      unfollow them
+  python3 vibe_check.py github --follow-back [--apply]
+                                          list (or follow) people who follow you but you don't follow
   python3 vibe_check.py instagram EXPORT    list them from Instagram's data export (.zip or folder)
                                           and write instagram_nonfollowers.html to tap through
+  python3 vibe_check.py instagram EXPORT --follow-back   same, for followers you don't follow back
 
-Usernames in keep.txt (one per line, either platform) are never touched.
+Usernames in keep.txt (one per line, either platform) are never unfollowed.
 GitHub needs GITHUB_TOKEN set: classic token with user:follow, or fine-grained with
 the "Followers" user permission set to read and write.
 """
@@ -30,7 +33,8 @@ def not_following_back(following, followers, keep):
 # ---------- GitHub ----------
 
 def gh(method, path, token):
-    req = urllib.request.Request("https://api.github.com" + path, method=method, headers={
+    data = b"" if method == "PUT" else None  # PUT needs Content-Length: 0
+    req = urllib.request.Request("https://api.github.com" + path, data=data, method=method, headers={
         "Authorization": f"Bearer {token}",
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
@@ -51,7 +55,7 @@ def all_logins(path, token):
         page += 1
 
 
-def github(apply):
+def github(apply, follow_back=False):
     token = os.environ.get("GITHUB_TOKEN") or sys.exit("Set GITHUB_TOKEN first (see README).")
     try:
         me = gh("GET", "/user", token)["login"]
@@ -61,28 +65,32 @@ def github(apply):
         sys.exit(f"GitHub refused ({e.code}): {e.read().decode(errors='replace')[:200]}\n"
                  "401 = bad/expired token, 403 = token lacks the Followers permission or you hit a rate limit.")
 
-    targets = not_following_back(following, followers, keep_list())
-    print(f"@{me}: following {len(following)}, followers {len(followers)}, "
-          f"not following back {len(targets)}")
+    if follow_back:
+        targets = sorted(followers - following, key=str.lower)
+        what, method, verb = "you don't follow back", "PUT", "follow"
+    else:
+        targets = not_following_back(following, followers, keep_list())
+        what, method, verb = "not following back", "DELETE", "unfollow"
+    print(f"@{me}: following {len(following)}, followers {len(followers)}, {what} {len(targets)}")
     for u in targets:
         print(f"  https://github.com/{u}")
     if not apply:
-        print("\nNothing changed. Run again with --apply to unfollow these.")
+        print(f"\nNothing changed. Run again with --apply to {verb} these.")
         return
 
     done = 0
     for u in targets:
         try:
-            gh("DELETE", f"/user/following/{u}", token)
+            gh(method, f"/user/following/{u}", token)
             done += 1
-            print(f"unfollowed {u}")
+            print(f"{verb}ed {u}")
         except urllib.error.HTTPError as e:
-            print(f"could not unfollow {u}: HTTP {e.code}")
+            print(f"could not {verb} {u}: HTTP {e.code}")
             if e.code != 404:  # 404 = account gone; anything else (403/429) means stop and retry later
                 print("Stopping. Run it again later; it picks up where it left off.")
                 break
         time.sleep(1)  # GitHub asks for >=1s between write requests to avoid secondary rate limits
-    print(f"\nUnfollowed {done} of {len(targets)}.")
+    print(f"\n{verb.capitalize()}ed {done} of {len(targets)}.")
 
 
 # ---------- Instagram ----------
@@ -120,25 +128,26 @@ def load_export(path):
     return followers, following
 
 
-def page(names):
+def page(names, follow_back=False):
     rows = "".join(f'<li><a href="https://www.instagram.com/{n}/">@{n}</a></li>' for n in names)
     return ('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
             '<title>Not following back</title><style>body{font:17px/1.5 system-ui;margin:24px;max-width:640px}'
             'li{padding:8px 0}a{color:#0a66c2}a:visited{color:#999}</style>'
-            f'<h1>{len(names)} don\'t follow you back</h1>'
-            '<p>Tap one, unfollow in Instagram, come back. Tapped ones turn grey. '
+            + (f'<h1>{len(names)} follow you, you don\'t follow them</h1>' if follow_back else f'<h1>{len(names)} don\'t follow you back</h1>')
+            + f'<p>Tap one, {"follow" if follow_back else "unfollow"} in Instagram, come back. Tapped ones turn grey. '
             'Do a handful at a time, spread over days, or Instagram may block the action.</p>'
             f'<ol>{rows}</ol>')
 
 
-def instagram(export):
+def instagram(export, follow_back=False):
     followers, following = load_export(export)
-    targets = not_following_back(following, followers, keep_list())
-    print(f"following {len(following)}, followers {len(followers)}, not following back {len(targets)}")
+    targets = sorted(followers - following) if follow_back else not_following_back(following, followers, keep_list())
+    what = "you don't follow back" if follow_back else "not following back"
+    print(f"following {len(following)}, followers {len(followers)}, {what} {len(targets)}")
     for u in targets:
         print(f"  https://www.instagram.com/{u}/")
-    out = Path("instagram_nonfollowers.html")
-    out.write_text(page(targets), encoding="utf-8")
+    out = Path("instagram_followback.html" if follow_back else "instagram_nonfollowers.html")
+    out.write_text(page(targets, follow_back), encoding="utf-8")
     print(f"\nOpen {out.resolve()} on your phone and tap through.")
 
 
@@ -146,11 +155,13 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
     g = sub.add_parser("github")
-    g.add_argument("--apply", action="store_true", help="actually unfollow (default: just list)")
+    g.add_argument("--apply", action="store_true", help="actually do it (default: just list)")
+    g.add_argument("--follow-back", action="store_true", help="follow back people who follow you, instead of unfollowing")
     i = sub.add_parser("instagram")
     i.add_argument("export", help="Instagram data export .zip or unzipped folder")
+    i.add_argument("--follow-back", action="store_true", help="list followers you don't follow back")
     a = p.parse_args()
-    github(a.apply) if a.cmd == "github" else instagram(a.export)
+    github(a.apply, a.follow_back) if a.cmd == "github" else instagram(a.export, a.follow_back)
 
 
 if __name__ == "__main__":

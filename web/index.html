@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>vibe-check</title>
-<meta name="description" content="See who doesn't follow you back on GitHub and Instagram, and unfollow them.">
+<meta name="description" content="See who doesn't follow you back on GitHub and Instagram and unfollow them, or follow back your fans.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23ff5a5f'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11' stroke='%2322080c' stroke-width='3.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -35,13 +35,14 @@
       It stays in this tab, goes only to api.github.com and is never saved.</p>
     <p id="ghMsg" class="msg" role="status" aria-live="polite"></p>
     <div id="ghStats" class="stats" hidden></div>
+    <div id="ghModes" class="seg" role="group" aria-label="What to do" hidden></div>
     <div id="ghTools" class="tools" hidden>
       <label><input type="checkbox" id="ghAll" checked> Select all</label>
-      <button id="ghUnfollow" class="btn danger" type="button">Unfollow selected</button>
+      <button id="ghAct" class="btn danger" type="button">Unfollow selected</button>
     </div>
     <div id="ghConfirm" class="confirm" hidden>
-      <p>Unfollow <b id="ghN"></b>? You'd have to follow them again one by one to undo it.</p>
-      <button id="ghYes" class="btn danger" type="button">Yes, unfollow</button>
+      <p><b id="ghQ"></b> <span id="ghNote"></span></p>
+      <button id="ghYes" class="btn danger" type="button">Yes</button>
       <button id="ghNo" class="btn" type="button">Cancel</button>
     </div>
     <ul id="ghList" class="list"></ul>
@@ -58,10 +59,11 @@
       <span>Choose your export .zip</span>
       <small>or the followers_1 and following files</small>
     </label>
-    <p class="hint">Your file is read on this device and never uploaded. Instagram doesn't let apps unfollow for you,
-      so tap a name, unfollow in Instagram, and come back. Do a handful at a time, or Instagram may block the action for a while.</p>
+    <p class="hint">Your file is read on this device and never uploaded. Instagram doesn't let apps follow or unfollow for you,
+      so tap a name, do it in Instagram, and come back. Do a handful at a time, or Instagram may block the action for a while.</p>
     <p id="igMsg" class="msg" role="status" aria-live="polite"></p>
     <div id="igStats" class="stats" hidden></div>
+    <div id="igModes" class="seg" role="group" aria-label="What to do" hidden></div>
     <ul id="igList" class="list"></ul>
   </section>
 </main>

@@ -6,25 +6,44 @@ const store = {
   get(k) { try { return new Set(JSON.parse(localStorage.getItem(k) || '[]')); } catch { return new Set(); } },
   set(k, s) { try { localStorage.setItem(k, JSON.stringify([...s])); } catch {} },
 };
-const keep = store.get('vibe-keep');       // lowercase usernames you never want unfollowed, both platforms
-const igDone = store.get('vibe-ig-done');  // Instagram names you've already dealt with
+// lowercase usernames, both platforms: keep = never unfollow, skip = never follow back
+const sets = { keep: store.get('vibe-keep'), skip: store.get('vibe-skip'),
+  igUnfollowed: store.get('vibe-ig-done'), igFollowed: store.get('vibe-ig-followed') };
+const saveSet = k => store.set({ keep: 'vibe-keep', skip: 'vibe-skip', igUnfollowed: 'vibe-ig-done', igFollowed: 'vibe-ig-followed' }[k], sets[k]);
+
+const MODES = {
+  unfollow: { label: 'Unfollow', method: 'DELETE', doing: 'Unfollowing…', done: 'Unfollowed', protect: 'keep', on: 'Kept', off: 'Keep',
+    igDone: 'igUnfollowed', igLeft: 'to unfollow. Tap a name, unfollow in Instagram, come back.',
+    note: "You'd have to follow them again one by one to undo it.", empty: 'Everyone you follow follows you back. Good vibes.' },
+  follow: { label: 'Follow back', method: 'PUT', doing: 'Following…', done: 'Followed', protect: 'skip', on: 'Skipped', off: 'Skip',
+    igDone: 'igFollowed', igLeft: 'to follow back. Tap a name, follow in Instagram, come back.',
+    note: 'You can unfollow them again here any time.', empty: 'You already follow everyone who follows you.' },
+};
+const isProtected = (m, name) => sets[MODES[m].protect].has(name.toLowerCase());
 
 function msg(id, text, err = false) { $(id).textContent = text; $(id).classList.toggle('err', err); }
 
-function stats(id, following, followers, not) {
+function stats(id, c) {
   $(id).hidden = false;
-  $(id).replaceChildren(...[['Following', following], ['Followers', followers], ['Not vibing', not]]
+  $(id).replaceChildren(...[['Following', c.following], ['Followers', c.followers], ['Not vibing', c.unfollow], ["Fans you don't follow", c.follow]]
     .map(([label, n]) => h('div', {}, h('b', { textContent: n.toLocaleString() }), h('span', { textContent: label }))));
 }
 
-function keepButton(name, onChange) {
+function modeBar(id, lists, cur, pick) {
+  $(id).hidden = false;
+  $(id).replaceChildren(...Object.keys(MODES).map(m => {
+    const b = h('button', { type: 'button', textContent: `${MODES[m].label} (${lists[m].length})` });
+    b.setAttribute('aria-pressed', m === cur);
+    b.addEventListener('click', () => pick(m));
+    return b;
+  }));
+}
+
+function protectButton(m, name, onChange) {
+  const { protect, on, off } = MODES[m], k = name.toLowerCase();
   const b = h('button', { type: 'button', className: 'keep' });
-  const sync = () => { const k = keep.has(name.toLowerCase()); b.textContent = k ? 'Kept' : 'Keep'; b.setAttribute('aria-pressed', k); };
-  b.addEventListener('click', () => {
-    const k = name.toLowerCase();
-    keep.has(k) ? keep.delete(k) : keep.add(k);
-    store.set('vibe-keep', keep); sync(); onChange();
-  });
+  const sync = () => { const p = sets[protect].has(k); b.textContent = p ? on : off; b.setAttribute('aria-pressed', p); };
+  b.addEventListener('click', () => { sets[protect].has(k) ? sets[protect].delete(k) : sets[protect].add(k); saveSet(protect); sync(); onChange(); });
   sync();
   return b;
 }
@@ -70,40 +89,51 @@ async function everyone(path) {
   }
 }
 
+const byLogin = (a, b) => a.login.toLowerCase().localeCompare(b.login.toLowerCase());
+let ghLists = { unfollow: [], follow: [] }, ghMode = 'unfollow', ghCounts = { following: 0, followers: 0 };
 let rows = [], running = false, stopAsked = false;
 
 function updateCount() {
   const n = rows.filter(r => r.cb.checked).length;
-  $('ghUnfollow').textContent = running ? 'Stop' : `Unfollow selected (${n})`;
-  $('ghUnfollow').disabled = !running && n === 0;
+  $('ghAct').textContent = running ? 'Stop' : `${MODES[ghMode].label} selected (${n})`;
+  $('ghAct').disabled = !running && n === 0;
+  $('ghAct').className = $('ghYes').className = 'btn ' + (ghMode === 'follow' ? 'go-blue' : 'danger');
 }
 
 function syncRow(r) {
-  const kept = keep.has(r.login.toLowerCase());
-  r.li.classList.toggle('kept', kept);
-  r.cb.disabled = kept || r.done || running;
-  if (kept || r.done) r.cb.checked = false;
+  const p = isProtected(ghMode, r.login);
+  r.li.classList.toggle('kept', p);
+  r.cb.disabled = p || r.done || running;
+  if (p || r.done) r.cb.checked = false;
   updateCount();
 }
 
-function renderGitHub(targets) {
-  rows = targets.map(u => {
+function renderGitHubTop() {
+  stats('ghStats', { ...ghCounts, unfollow: ghLists.unfollow.length, follow: ghLists.follow.length });
+  modeBar('ghModes', ghLists, ghMode, m => { if (!running) { ghMode = m; $('ghConfirm').hidden = true; renderGitHub(); } });
+}
+
+function renderGitHub(note) {
+  const m = MODES[ghMode];
+  renderGitHubTop();
+  rows = ghLists[ghMode].map(u => {
     const r = { login: u.login, done: false };
-    r.cb = h('input', { type: 'checkbox', checked: !keep.has(u.login.toLowerCase()) });
-    r.cb.setAttribute('aria-label', 'Unfollow ' + u.login);
+    r.cb = h('input', { type: 'checkbox', checked: !isProtected(ghMode, u.login) });
+    r.cb.setAttribute('aria-label', `${m.label} ${u.login}`);
     r.cb.addEventListener('change', updateCount);
     r.status = h('span', { className: 'status' });
     const avatar = String(u.avatar_url).startsWith('https://avatars.githubusercontent.com/')
       ? h('img', { src: u.avatar_url + (u.avatar_url.includes('?') ? '&' : '?') + 's=80', alt: '', loading: 'lazy' }) : h('img', { alt: '' });
     r.li = h('li', {}, r.cb, avatar,
       h('a', { href: 'https://github.com/' + encodeURIComponent(u.login), target: '_blank', rel: 'noopener', textContent: u.login }),
-      r.status, keepButton(u.login, () => syncRow(r)));
+      r.status, protectButton(ghMode, u.login, () => syncRow(r)));
     syncRow(r);
     return r;
   });
   $('ghList').replaceChildren(...rows.map(r => r.li));
   $('ghTools').hidden = !rows.length;
   $('ghAll').checked = true;
+  msg('ghMsg', note ?? (rows.length ? '' : m.empty));
   updateCount();
 }
 
@@ -115,11 +145,13 @@ $('ghForm').addEventListener('submit', async e => {
   try {
     const me = await gh('GET', '/user');
     const [following, followers] = await Promise.all([everyone('/user/following'), everyone('/user/followers')]);
-    const targets = [...following.values()].filter(u => !followers.has(u.login))
-      .sort((a, b) => a.login.toLowerCase().localeCompare(b.login.toLowerCase()));
-    stats('ghStats', following.size, followers.size, targets.length);
-    renderGitHub(targets);
-    msg('ghMsg', targets.length ? `@${me.login}, these ${targets.length} don't follow you back.` : `@${me.login}, everyone you follow follows you back. Good vibes.`);
+    ghCounts = { following: following.size, followers: followers.size };
+    ghLists = {
+      unfollow: [...following.values()].filter(u => !followers.has(u.login)).sort(byLogin),
+      follow: [...followers.values()].filter(u => !following.has(u.login)).sort(byLogin),
+    };
+    const n = ghLists[ghMode].length;
+    renderGitHub(n ? `@${me.login}, ${n} to ${MODES[ghMode].label.toLowerCase()}.` : `@${me.login}. ${MODES[ghMode].empty}`);
   } catch (err) {
     msg('ghMsg', err.message || 'Could not reach GitHub. Check your connection.', true);
   }
@@ -130,11 +162,13 @@ $('ghAll').addEventListener('change', e => {
   updateCount();
 });
 
-$('ghUnfollow').addEventListener('click', () => {
-  if (running) { stopAsked = true; $('ghUnfollow').textContent = 'Stopping…'; return; }
+$('ghAct').addEventListener('click', () => {
+  if (running) { stopAsked = true; $('ghAct').textContent = 'Stopping…'; return; }
   const n = rows.filter(r => r.cb.checked).length;
   if (!n) return;
-  $('ghN').textContent = n === 1 ? '1 account' : `${n} accounts`;
+  $('ghQ').textContent = `${MODES[ghMode].label} ${n === 1 ? '1 account' : n + ' accounts'}?`;
+  $('ghNote').textContent = MODES[ghMode].note;
+  $('ghYes').textContent = `Yes, ${MODES[ghMode].label.toLowerCase()}`;
   $('ghConfirm').hidden = false;
   $('ghYes').focus();
 });
@@ -142,44 +176,52 @@ $('ghNo').addEventListener('click', () => { $('ghConfirm').hidden = true; });
 
 $('ghYes').addEventListener('click', async () => {
   $('ghConfirm').hidden = true;
-  const queue = rows.filter(r => r.cb.checked);
+  const mode = ghMode, m = MODES[mode], queue = rows.filter(r => r.cb.checked);
   running = true; stopAsked = false;
   rows.forEach(syncRow);
   let done = 0, stoppedBy = '';
   for (const r of queue) {
     if (stopAsked) { stoppedBy = 'You stopped it.'; break; }
-    r.status.textContent = 'Unfollowing…';
-    msg('ghMsg', `Unfollowing ${done + 1} of ${queue.length}…`);
+    r.status.textContent = m.doing;
+    msg('ghMsg', `${m.doing.slice(0, -1)} ${done + 1} of ${queue.length}…`);
     try {
-      await gh('DELETE', '/user/following/' + encodeURIComponent(r.login));
-      r.done = true; r.li.classList.add('gone'); r.status.textContent = 'Unfollowed'; done++;
+      await gh(m.method, '/user/following/' + encodeURIComponent(r.login));
+      r.done = true; r.li.classList.add('gone'); r.status.textContent = m.done; done++;
+      ghLists[mode] = ghLists[mode].filter(u => u.login !== r.login);
+      ghCounts.following += mode === 'follow' ? 1 : -1;
     } catch (err) {
       r.status.textContent = 'Failed';
-      if (err.status !== 404) { stoppedBy = (err.message || 'Lost connection.') + ' The rest are still ticked; press Unfollow again later.'; break; }
+      if (err.status !== 404) { stoppedBy = (err.message || 'Lost connection.') + ' The rest are still ticked; try again later.'; break; }
     }
     await sleep(1000); // GitHub asks for at least 1s between write requests
   }
   running = false;
-  rows.forEach(r => { if (r.status.textContent === 'Unfollowing…') r.status.textContent = ''; syncRow(r); });
-  msg('ghMsg', `Unfollowed ${done} of ${queue.length}. ${stoppedBy}`.trim(), Boolean(stoppedBy) && !stopAsked);
+  rows.forEach(r => { if (r.status.textContent === m.doing) r.status.textContent = ''; syncRow(r); });
+  renderGitHubTop();
+  msg('ghMsg', `${m.done} ${done} of ${queue.length}. ${stoppedBy}`.trim(), Boolean(stoppedBy) && !stopAsked);
 });
 
 // ---------- Instagram ----------
-function renderInstagram(targets) {
+let igLists = { unfollow: [], follow: [] }, igMode = 'unfollow', igCounts = { following: 0, followers: 0 };
+
+function renderInstagram() {
+  const m = MODES[igMode], doneSet = sets[m.igDone], targets = igLists[igMode];
+  stats('igStats', { ...igCounts, unfollow: igLists.unfollow.length, follow: igLists.follow.length });
+  modeBar('igModes', igLists, igMode, mode => { igMode = mode; renderInstagram(); });
   const left = () => {
-    const n = targets.filter(u => !igDone.has(u) && !keep.has(u)).length;
-    msg('igMsg', n ? `${n} left to unfollow. Tap a name, unfollow in Instagram, come back.` : 'All done. Good vibes only.');
+    const n = targets.filter(u => !doneSet.has(u) && !isProtected(igMode, u)).length;
+    msg('igMsg', !targets.length ? m.empty : n ? `${n} left ${m.igLeft}` : 'All done. Good vibes only.');
   };
   $('igList').replaceChildren(...targets.map(u => {
-    const done = h('input', { type: 'checkbox', checked: igDone.has(u) });
+    const done = h('input', { type: 'checkbox', checked: doneSet.has(u) });
     done.setAttribute('aria-label', 'Done with ' + u);
     const link = h('a', { href: `https://www.instagram.com/${u}/`, target: '_blank', rel: 'noopener', textContent: '@' + u });
     const li = h('li', {}, done, link);
-    const sync = () => { li.classList.toggle('gone', done.checked); li.classList.toggle('kept', keep.has(u)); left(); };
-    const mark = on => { done.checked = on; on ? igDone.add(u) : igDone.delete(u); store.set('vibe-ig-done', igDone); sync(); };
+    const sync = () => { li.classList.toggle('gone', done.checked); li.classList.toggle('kept', isProtected(igMode, u)); left(); };
+    const mark = on => { done.checked = on; on ? doneSet.add(u) : doneSet.delete(u); saveSet(m.igDone); sync(); };
     done.addEventListener('change', () => mark(done.checked));
-    link.addEventListener('click', () => { if (!keep.has(u)) mark(true); }); // untick if you didn't unfollow
-    li.append(keepButton(u, sync));
+    link.addEventListener('click', () => { if (!isProtected(igMode, u)) mark(true); }); // untick if you didn't go through with it
+    li.append(protectButton(igMode, u, sync));
     sync();
     return li;
   }));
@@ -192,9 +234,12 @@ $('file').addEventListener('change', async e => {
   msg('igMsg', 'Reading your export…');
   try {
     const { followers, following } = await readExport(files);
-    const targets = [...following].filter(u => !followers.has(u)).sort();
-    stats('igStats', following.size, followers.size, targets.length);
-    renderInstagram(targets);
+    igCounts = { following: following.size, followers: followers.size };
+    igLists = {
+      unfollow: [...following].filter(u => !followers.has(u)).sort(),
+      follow: [...followers].filter(u => !following.has(u)).sort(),
+    };
+    renderInstagram();
   } catch (err) {
     msg('igMsg', err instanceof SyntaxError ? "That file isn't readable JSON. Try the .zip Instagram sent you." : err.message, true);
   }

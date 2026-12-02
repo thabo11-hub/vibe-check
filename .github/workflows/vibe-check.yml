@@ -2,8 +2,13 @@ name: Vibe check (GitHub)
 on:
   workflow_dispatch:
     inputs:
+      mode:
+        description: "What to do"
+        type: choice
+        options: [unfollow, follow-back]
+        default: unfollow
       apply:
-        description: "Actually unfollow (leave unticked to just list them)"
+        description: "Actually do it (leave unticked to just list them)"
         type: boolean
         default: false
 permissions:
@@ -13,6 +18,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: python3 vibe_check.py github ${{ inputs.apply && '--apply' || '' }}
+      - run: python3 vibe_check.py github ${{ inputs.mode == 'follow-back' && '--follow-back' || '' }} ${{ inputs.apply && '--apply' || '' }}
         env:
           GITHUB_TOKEN: ${{ secrets.UNFOLLOW_TOKEN }}

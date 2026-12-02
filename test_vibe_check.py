@@ -38,7 +38,7 @@ def gh(method, path, token):
     calls.append((method, path))
     if path == "/user":
         return {"login": "me"}
-    if method == "DELETE":
+    if method in ("DELETE", "PUT"):
         return None
     base, q = path.split("?")
     page = int(q.split("&page=")[1])
@@ -53,4 +53,11 @@ assert not any(m == "DELETE" for m, _ in calls)
 u.github(apply=True)
 deleted = {p.rsplit("/", 1)[1] for m, p in calls if m == "DELETE"}
 assert deleted == {f"user{i}" for i in range(100, 150)}, sorted(deleted)
+
+# GitHub follow-back: follows people who follow you but you don't follow
+fake["/user/followers"] = fake["/user/followers"] + [{"login": "fan1"}, {"login": "Fan2"}]
+calls.clear()
+u.github(apply=True, follow_back=True)
+assert {p.rsplit("/", 1)[1] for m, p in calls if m == "PUT"} == {"fan1", "Fan2"}
+assert not any(m == "DELETE" for m, _ in calls)
 print("all checks passed")
