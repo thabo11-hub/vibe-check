@@ -6,6 +6,12 @@ Finds accounts you follow that don't follow you back.
 - **GitHub:** lists them, then unfollows them when you say so.
 - **Instagram:** lists them from Instagram's own data export and makes a page of links for you to tap through. Instagram has no unfollow API, and logging in with a bot breaks its terms and gets accounts blocked.
 
+## Web app
+`web/` is the same tool as a website (deployed on Vercel with `web` as the root directory). It runs entirely in the browser:
+your GitHub token goes only to api.github.com and is never saved, and your Instagram export never leaves your device.
+Strict security headers are in `web/vercel.json`. `python3 test_web.py` checks it in a headless browser with GitHub mocked.
+
+## Command line
 Python 3 only, no packages to install. Add anyone you want to keep following to `keep.txt`.
 
 ## GitHub

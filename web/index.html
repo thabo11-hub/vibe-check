@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vibe-check</title>
+<meta name="description" content="See who doesn't follow you back on GitHub and Instagram, and unfollow them.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23ff5a5f'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11' stroke='%2322080c' stroke-width='3.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>vibe-check</h1>
+    <p class="tag">If they don't vibe with you, unfollow.</p>
+    <nav class="tabs" role="tablist" aria-label="Platform">
+      <button role="tab" id="tab-github" aria-controls="github">GitHub</button>
+      <button role="tab" id="tab-instagram" aria-controls="instagram">Instagram</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section id="github" class="wrap pane" role="tabpanel" aria-labelledby="tab-github">
+    <form id="ghForm">
+      <label for="token">GitHub token</label>
+      <div class="pw">
+        <input id="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_… or ghp_…" required>
+        <button type="button" id="toggle" class="btn" aria-pressed="false" aria-controls="token">Show</button>
+      </div>
+      <button class="btn go" type="submit">Check vibes</button>
+    </form>
+    <p class="hint">Use a token with <b>Followers: Read and write</b> (fine-grained) or the <b>user:follow</b> scope (classic).
+      <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Make one</a>.
+      It stays in this tab, goes only to api.github.com and is never saved.</p>
+    <p id="ghMsg" class="msg" role="status" aria-live="polite"></p>
+    <div id="ghStats" class="stats" hidden></div>
+    <div id="ghTools" class="tools" hidden>
+      <label><input type="checkbox" id="ghAll" checked> Select all</label>
+      <button id="ghUnfollow" class="btn danger" type="button">Unfollow selected</button>
+    </div>
+    <div id="ghConfirm" class="confirm" hidden>
+      <p>Unfollow <b id="ghN"></b>? You'd have to follow them again one by one to undo it.</p>
+      <button id="ghYes" class="btn danger" type="button">Yes, unfollow</button>
+      <button id="ghNo" class="btn" type="button">Cancel</button>
+    </div>
+    <ul id="ghList" class="list"></ul>
+  </section>
+
+  <section id="instagram" class="wrap pane" role="tabpanel" aria-labelledby="tab-instagram" hidden>
+    <ol class="steps">
+      <li>Instagram → Settings → Accounts Centre → Your information and permissions → Download (or Export) your information.</li>
+      <li>Pick your account → <b>Some of your information</b> → tick only <b>Followers and following</b> → Download to device.</li>
+      <li>Date range <b>All time</b>, format <b>JSON</b> → Create files. Instagram emails you when it's ready.</li>
+    </ol>
+    <label class="drop" for="file">
+      <input id="file" type="file" accept=".zip,.json,.html" multiple>
+      <span>Choose your export .zip</span>
+      <small>or the followers_1 and following files</small>
+    </label>
+    <p class="hint">Your file is read on this device and never uploaded. Instagram doesn't let apps unfollow for you,
+      so tap a name, unfollow in Instagram, and come back. Do a handful at a time, or Instagram may block the action for a while.</p>
+    <p id="igMsg" class="msg" role="status" aria-live="polite"></p>
+    <div id="igStats" class="stats" hidden></div>
+    <ul id="igList" class="list"></ul>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  Open source: <a href="https://github.com/thabo11-hub/vibe-check">thabo11-hub/vibe-check</a>.
+  No server, no tracking. Everything runs in your browser.
+</footer>
+<script src="parse.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
